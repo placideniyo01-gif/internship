@@ -1,322 +1,298 @@
+ 
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Welcome</title>
+<title>Welcome | Internship USDT Saving Platform</title>
 
 <style>
-
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:Segoe UI,sans-serif;
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Segoe UI, sans-serif;
 }
 
-body{
-background:#0f172a;
-color:white;
-padding:30px;
+body {
+    background: #0f172a;
+    color: white;
+    padding: 30px;
 }
 
-.container{
-max-width:1000px;
-margin:auto;
+.container {
+    max-width: 1000px;
+    margin: auto;
 }
 
-.card{
-background:#111827;
-padding:30px;
-border-radius:20px;
-margin-bottom:25px;
-box-shadow:0 0 20px rgba(0,0,0,.3);
+.card {
+    background: #111827;
+    padding: 30px;
+    border-radius: 20px;
+    margin-bottom: 25px;
+    box-shadow: 0 0 20px rgba(0,0,0,.3);
 }
 
-h1{
-color:#22c55e;
-margin-bottom:15px;
+h1, h2 {
+    color: #22c55e;
+    margin-bottom: 15px;
 }
 
-h2{
-color:#22c55e;
-margin-bottom:15px;
+p {
+    line-height: 1.8;
+    margin-bottom: 10px;
 }
 
-p{
-line-height:1.8;
-margin-bottom:10px;
+ul {
+    padding-left: 20px;
+    line-height: 2;
 }
 
-ul{
-padding-left:20px;
-line-height:2;
+.btn {
+    display: inline-block;
+    margin-top: 20px;
+    background: #22c55e;
+    color: white;
+    padding: 15px 35px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-weight: bold;
 }
 
-.btn{
-display:inline-block;
-margin-top:20px;
-background:#22c55e;
-color:white;
-padding:15px 35px;
-border-radius:12px;
-text-decoration:none;
-font-weight:bold;
+.btn:hover {
+    opacity: .9;
 }
 
-.btn:hover{
-opacity:.9;
+.highlight {
+    color: #22c55e;
+    font-weight: bold;
 }
 
-.highlight{
-color:#22c55e;
-font-weight:bold;
+.note {
+    background: #1f2937;
+    padding: 15px;
+    border-left: 4px solid #22c55e;
+    border-radius: 8px;
+    margin-top: 15px;
 }
 
+@media(max-width:600px) {
+    body {
+        padding: 15px;
+    }
+
+    .card {
+        padding: 20px;
+    }
+
+    h1 {
+        font-size: 23px;
+    }
+}
 </style>
-
 </head>
-<body>
 
+<body>
 <div class="container">
 
 <div class="card">
-
-<h1>
-🎉 Welcome To Internship USDT Saving Platform
-</h1>
+<h1>🎉 Welcome To Internship USDT Saving Platform</h1>
 
 <p>
-
 We are delighted to welcome you to our growing investment community.
-
-This platform allows members to grow their capital through deposits,
-daily earnings, and referral rewards.
-
-Please take a moment to read the information below before continuing to your dashboard.
-
+Our platform provides members with tools to manage their deposits,
+earn daily interest on eligible blocked funds, receive referral rewards,
+and manage their USDT transactions.
 </p>
 
+<p>
+Please take a moment to understand how the platform works before
+continuing to your dashboard.
+</p>
 </div>
 
-
 <div class="card">
-
-<h2>
-💰 How Deposits Work
-</h2>
+<h2>💰 How Deposits Work</h2>
 
 <ul>
+<li>The minimum deposit amount is <span class="highlight">25 USDT</span>.</li>
+<li>Create a deposit request from your dashboard.</li>
+<li>Upload valid payment proof.</li>
+<li>Wait for administrator verification and approval.</li>
+<li>Once approved, the deposit is credited to your account balance.</li>
+</ul>
 
-<li>
-Create a deposit request.
-</li>
+<div class="note">
+Always make sure that your payment details and uploaded proof are correct.
+A deposit is not credited until it has been approved by the administrator.
+</div>
+</div>
 
-<li>
-Upload your payment proof.
-</li>
+<div class="card">
+<h2>🔒 Blocking Your Funds</h2>
 
-<li>
-Wait for admin verification.
-</li>
+<p>
+Members can block eligible funds for a period of
+<span class="highlight">3 calendar months</span>.
+Blocked funds are kept separate from the available balance.
+</p>
 
-<li>
-    After your deposit is approved, your balance starts earning
-    <span class="highlight">5% daily interest</span>,
-    calculated every second.
-</li>
-
+<ul>
+<li>Available Balance represents funds available for permitted transactions.</li>
+<li>Blocked Amount represents funds currently locked for the blocking period.</li>
+<li>Blocked funds earn interest according to the platform's interest rules.</li>
+<li>When the blocking period ends, the blocked amount becomes available according to the platform rules.</li>
 </ul>
 
 </div>
 
-
 <div class="card">
-
-<h2>
-👥 Referral Program
-</h2>
+<h2>📈 Daily Interest System</h2>
 
 <p>
-
-Every member receives a personal referral link.
-
-Share your referral link with friends, family members, and other investors.
-
-When someone registers using your referral link and makes their first deposit, you receive a % referral commission.
-
+The platform's standard interest rate is
+<span class="highlight">5% daily</span> on eligible blocked funds.
+Interest is calculated progressively over time.
 </p>
 
 <ul>
+<li>Interest is calculated according to the eligible blocked amount.</li>
+<li>Interest calculations are updated as time passes.</li>
+<li>Interest can be claimed once every <span class="highlight">7 days</span>, subject to the platform's claim rules.</li>
+<li>After a successful claim, the claimed interest is added to your available balance.</li>
+</ul>
 
-<li>
-Level 1 Referral Commission(when referred user first deposit < 100 usdt):
-<span class="highlight">additional of 0.1% on daily interest</span>
-</li>
+<div class="note">
+Please note that interest is subject to the platform's applicable rules
+and account conditions.
+</div>
+</div>
 
-<li>
-Level 2 Referral Commission (when referred user first deposit < 500 usdt): 
-<span class="highlight">additional of 0.2% on daily interest</span>
-</li>
+<div class="card">
+<h2>👥 Referral Program</h2>
 
-<li>
-Level 3 Referral Commission (when referred user first deposit > 500 usdt):
-<span class="highlight">additional of 0.3% on daily interest</span>
-</li>
+<p>
+Every member receives a personal referral link. Share your link with
+friends and other people who may be interested in joining the platform.
+</p>
 
+<h3 style="color:#22c55e; margin:15px 0 10px;">
+1. Daily Referral Commission
+</h3>
+
+<p>
+When a person registers using your referral link and makes an eligible
+deposit, you may earn an additional daily referral commission based
+on the applicable referral rate.
+</p>
+
+<ul>
+<li>First referral level: <span class="highlight">0.1%</span></li>
+<li>Second referral level: <span class="highlight">0.2%</span></li>
+<li>Third referral level: <span class="highlight">0.3%</span></li>
 </ul>
 
 <p>
-    The standard account interest rate is
-    <span class="highlight">5% daily</span>.
-
-    Referral commissions are calculated separately according
-    to the referral deposit amount and the applicable referral rate.
+Daily referral commissions are calculated separately from the standard
+5% daily interest and remain subject to the applicable referral rules.
+The existing daily referral commission claim period is
+<span class="highlight">30 days</span>.
 </p>
+
+<h3 style="color:#22c55e; margin:15px 0 10px;">
+2. New: 10% First Block Referral Bonus
+</h3>
 
 <p>
-
- N.B: referral commission valid until end of 3months.
- 
-The more active referrals you bring,
-the higher your earnings become.
-
+When a person you referred makes their first successful block,
+you receive a one-time bonus equal to
+<span class="highlight">10% of the amount they block for the first time</span>.
 </p>
-
-</div>
-
-
-<div class="card">
-
-<h2>
-📈 Daily Profit System
-</h2>
-
-<p>
-    Interest starts accumulating only after your first deposit
-    has been approved by the administrator.
-
-    The platform calculates interest at a rate of
-    <span class="highlight">5% per day</span>,
-    calculated every second based on your current balance.
-
-    When another deposit is approved, interest already earned
-    is calculated first, and future interest continues using
-    your updated balance.
-
-    When you claim your interest, the claimed amount is added
-    to your balance, and interest continues accumulating on
-    the new balance.
-</p>
-
-<p>
-    <span class="highlight">
-        Interest can be claimed once every 7 days.
-    </span>
-</p>
-</div>
-
-
-<div class="card">
-
-<h2>
-💸 Withdrawals
-</h2>
 
 <ul>
-
-<li>
-One withdrawal request is allowed every week.
-</li>
-
-<li>
-Enter your correct wallet address carefully.
-</li>
-
-<li>
-Admin reviews and processes withdrawals manually.
-</li>
-
-<li>
-Approved withdrawals are sent directly to your wallet.
-</li>
-
+<li>This bonus is paid only once for each referred member.</li>
+<li>The bonus is credited to your <span class="highlight">Active Bonus</span>.</li>
+<li>It does not go directly into your Available Balance.</li>
+<li>You can claim this bonus immediately without waiting for 30 days.</li>
+<li>After claiming, the bonus is transferred to your Available Balance.</li>
 </ul>
 
+<div class="note">
+The 10% First Block Referral Bonus is separate from the existing
+daily referral commission. The existing daily referral rules remain unchanged.
+</div>
 </div>
 
+<div class="card">
+<h2>💸 Withdrawals</h2>
+
+<ul>
+<li>Withdrawal requests are subject to the platform's withdrawal rules.</li>
+<li>Enter your correct USDT wallet address carefully.</li>
+<li>Withdrawal requests are reviewed and processed by the administrator.</li>
+<li>Approved withdrawals are sent to the wallet address provided.</li>
+<li>Always double-check your wallet address before submitting a request.</li>
+</ul>
+</div>
 
 <div class="card">
-
-<h2>
-💬 Support Center
-</h2>
+<h2>🔄 Internal Transfers</h2>
 
 <p>
-
-If you experience any problem or have questions,
-you can contact support directly from the Support Chat page.
-
-You may send:
-
+You can use the transfer feature to send USDT to another registered
+member of the platform, subject to the applicable transfer rules.
 </p>
 
 <ul>
+<li>Confirm the recipient's username before sending.</li>
+<li>Verify the amount carefully.</li>
+<li>Complete the required security confirmation.</li>
+<li>Check your transfer history for transaction updates.</li>
+</ul>
+</div>
 
-<li>Text Messages</li>
+<div class="card">
+<h2>💬 Support Center</h2>
+
+<p>
+If you experience a problem or have a question, contact the support
+team through the Support Chat page.
+</p>
+
+<p>You may send:</p>
+
+<ul>
+<li>Text messages</li>
 <li>Images</li>
-<li>Voice Messages</li>
-
+<li>Voice messages</li>
 </ul>
 
 <p>
-
 Our support team will assist you as quickly as possible.
-
 </p>
-
 </div>
 
-
 <div class="card">
-
-<h2>
-⚠ Important Notice
-</h2>
+<h2>⚠ Important Security Notice</h2>
 
 <ul>
-
-<li>
-Keep your account information secure.
-</li>
-
-<li>
-Never share your password.
-</li>
-
-<li>
-Always double-check wallet addresses before submitting withdrawals.
-</li>
-
-<li>
-Read platform updates regularly.
-</li>
-
+<li>Keep your account information secure.</li>
+<li>Never share your password or security codes.</li>
+<li>Always verify wallet addresses before submitting withdrawals.</li>
+<li>Do not share your account with unauthorized people.</li>
+<li>Read platform announcements and updates regularly.</li>
 </ul>
-
 </div>
 
 <center>
-
 <a href="{% url 'dashboard' %}?announcement=1" class="btn">
-    Continue To Dashboard
+Continue To Dashboard
 </a>
-
 </center>
 
 </div>
-
 </body>
 </html>
+```
