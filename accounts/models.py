@@ -1,4 +1,3 @@
-
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -130,6 +129,11 @@ class Referral(models.Model):
         auto_now_add=True
     )
 
+    # Prevent paying the 10% first-block bonus more than once.
+    first_block_bonus_paid = models.BooleanField(
+        default=False
+    )
+
     def __str__(self):
         return f"{self.referrer.username} -> {self.referred_user.username}"
 
@@ -179,9 +183,10 @@ class ReferralBonus(models.Model):
         on_delete=models.CASCADE
     )
 
+    # Eight decimal places to match Profile.balance precision.
     amount = models.DecimalField(
-        max_digits=12,
-        decimal_places=6,
+        max_digits=20,
+        decimal_places=8,
         default=0
     )
 

@@ -37,6 +37,7 @@ from accounts.models import (
     InterestWallet,
     Referral,
     ReferralDeposit,
+    ReferralBonus,
 )
 
 
@@ -151,6 +152,17 @@ def dashboard(request):
         total_bonus_rate += (
             d.bonus_rate * 100
         )
+
+    # One-time 10% first-block bonuses are immediately claimable.
+    first_block_bonuses = ReferralBonus.objects.filter(
+        referral__referrer=request.user
+    )
+
+    for bonus in first_block_bonuses:
+        referral_profit += bonus.amount
+
+        if not bonus.claimed:
+            active_bonus += bonus.amount
 
     referral_link = request.build_absolute_uri(
         f"/signup/?ref={profile.referral_code}"
@@ -345,6 +357,30 @@ def block_amount(request):
         "last_update"
     ])
 
+    # Pay a one-time 10% bonus on this referred user's first successful block.
+    # The bonus is stored as unclaimed; it is NOT added to Available Balance here.
+    referral = (
+        Referral.objects
+        .select_for_update()
+        .filter(referred_user=request.user)
+        .first()
+    )
+
+    if referral and not referral.first_block_bonus_paid:
+        first_block_bonus = (
+            amount * Decimal("0.10")
+        ).quantize(Decimal("0.00000001"))
+
+        if first_block_bonus > ZERO:
+            ReferralBonus.objects.create(
+                referral=referral,
+                amount=first_block_bonus,
+                claimed=False,
+            )
+
+        referral.first_block_bonus_paid = True
+        referral.save(update_fields=["first_block_bonus_paid"])
+
     messages.success(
         request,
         (
@@ -415,6 +451,22 @@ def claim_bonus(request):
         d.save(
             update_fields=["claimed_bonus"]
         )
+
+    # First-block bonuses have no 30-day waiting period.
+    first_block_bonuses = (
+        ReferralBonus.objects
+        .select_for_update()
+        .filter(
+            referral__referrer=request.user,
+            claimed=False,
+        )
+        .order_by("pk")
+    )
+
+    for bonus in first_block_bonuses:
+        total_claim += bonus.amount
+        bonus.claimed = True
+        bonus.save(update_fields=["claimed"])
 
     if total_claim > ZERO:
 
@@ -602,6 +654,16 @@ def live_balance(request):
             active_bonus += available_bonus
         else:
             locked_bonus += available_bonus
+
+    first_block_bonuses = ReferralBonus.objects.filter(
+        referral__referrer=request.user
+    )
+
+    for bonus in first_block_bonuses:
+        referral_profit += bonus.amount
+
+        if not bonus.claimed:
+            active_bonus += bonus.amount
 
     return JsonResponse({
 
