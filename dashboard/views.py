@@ -1,7 +1,7 @@
 
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
-
+from accounts.referral_utils import activate_referral_from_first_funding
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import (
@@ -19,7 +19,9 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
+import logging
 
+logger = logging.getLogger(__name__)
 import json
 
 from finance.models import InternshipTransfer
@@ -1139,18 +1141,37 @@ def confirm_internal_transfer(request):
                     "Insufficient Available Balance."
                 )
 
+            # Deduct from sender.
             sender_profile.balance -= amount
+
+            # Credit receiver.
             receiver_profile.balance += amount
+
+            # Count received transfer as funding.
+            # This makes the receiver an Active referral.
+            receiver_profile.total_deposit = (
+                receiver_profile.total_deposit or ZERO
+            ) + amount
 
             sender_profile.save(
                 update_fields=["balance"]
             )
 
             receiver_profile.save(
-                update_fields=["balance"]
+                update_fields=[
+                    "balance",
+                    "total_deposit",
+                ]
             )
 
-            # Save transaction history inside the same atomic block.
+            # Create referral deposit only if this is
+            # the receiver's first qualifying funding.
+            activate_referral_from_first_funding(
+                receiver,
+                amount
+            )
+
+            # Save transaction history.
             InternshipTransfer.objects.create(
                 user=request.user,
                 receiver=receiver,
@@ -1161,7 +1182,7 @@ def confirm_internal_transfer(request):
                 seen_by_receiver=False
             )
 
-        # Clear session only after the transaction succeeds.
+        # Clear session only after successful transaction.
         request.session.pop(
             "pending_internal_transfer",
             None

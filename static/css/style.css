@@ -401,11 +401,21 @@ button {
         padding: 12px;
     }
 
+
     .settings-btn {
-        width: 45px;
-        height: 45px;
-        font-size: 20px;
+        text-decoration: none !important;
+        animation: none !important;
+        transform: none !important;
+        transition: none !important;
     }
+
+    .settings-btn:hover,
+    .settings-btn:focus,
+    .settings-btn:active {
+        animation: none !important;
+        transform: none !important;
+    }
+
 
     .balance-card {
         padding: 20px;
