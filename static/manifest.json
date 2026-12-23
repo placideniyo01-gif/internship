@@ -1,0 +1,27 @@
+
+{
+  "id": "/",
+  "name": "Internship USDT Saving",
+  "short_name": "Internship",
+  "description": "Internship USDT Saving Platform",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020d2b",
+  "theme_color": "#020d2b",
+  "icons": [
+    {
+      "src": "/static/images/pwa/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/images/pwa/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

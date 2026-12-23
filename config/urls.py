@@ -2,9 +2,21 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-
+from django.http import HttpResponse
 from support import views as support_views
 
+def service_worker(request):
+    return HttpResponse(
+        """
+        importScripts('/static/service-worker.js');
+        """,
+        content_type="application/javascript",
+        headers={
+            "Service-Worker-Allowed": "/",
+            "Cache-Control": "no-cache"
+        }
+    )
+    
 urlpatterns = [
 
     path(

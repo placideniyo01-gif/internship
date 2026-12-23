@@ -11,7 +11,20 @@
     <title>Treasury Dashboard</title>
 
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <meta name="theme-color" content="#020d2b">
 
+    <link
+        rel="icon"
+        type="image/png"
+        sizes="192x192"
+        href="{% static 'images/pwa/icon-192.png' %}"
+    >
+
+    <link
+        rel="apple-touch-icon"
+        href="{% static 'images/pwa/icon-192.png' %}"
+    >
     <style>
         /* DASHBOARD MESSAGES */
 
@@ -564,6 +577,32 @@
             .announcement-footer {
                 padding: 10px;
             }
+
+            .install-app-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                margin-top: 12px;
+                padding: 10px 17px;
+                border: 1px solid #35a7ff;
+                border-radius: 9px;
+                background: linear-gradient(135deg, #087bd5, #0753a5);
+                color: white;
+                font-size: 13px;
+                font-weight: 700;
+                cursor: pointer;
+                box-shadow: 0 4px 12px rgba(0, 120, 255, .2);
+            }
+
+            .install-app-btn:active {
+                transform: scale(.97);
+            }
+
+            .install-app-btn[hidden] {
+                display: none !important;
+            }
+
         }
     </style>
 
@@ -580,7 +619,13 @@
         <a href="{% url 'settings' %}" class="settings-btn" aria-label="Settings">
             ⚙️
         </a>
-
+        <button
+            type="button"
+            id="installAppBtn"
+            class="install-app-btn"
+        >
+            📲 Install App
+        </button>
         <h3>Hello</h3>
 
         <h1>{{ username|upper }}</h1>
@@ -1783,6 +1828,73 @@ function closeAnnouncement() {
 
 </a>
 
+<script>
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/service-worker.js")
+            .catch(error => {
+                console.error("PWA registration failed:", error);
+            });
+    });
+}
+</script>
+
+
+<script>
+(function () {
+    const installButton = document.getElementById("installAppBtn");
+
+    if (!installButton) return;
+
+    let deferredPrompt = null;
+
+    const isInstalled =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+
+    if (isInstalled) {
+        installButton.hidden = true;
+        return;
+    }
+
+    window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        deferredPrompt = event;
+        installButton.hidden = false;
+    });
+
+    installButton.addEventListener("click", async function () {
+
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+
+            const choice = await deferredPrompt.userChoice;
+
+            if (choice.outcome === "accepted") {
+                installButton.hidden = true;
+            }
+
+            deferredPrompt = null;
+            return;
+        }
+
+        alert(
+            "To install Internship USDT Saving:\n\n" +
+            "ANDROID:\n" +
+            "Open Chrome menu (⋮), then select Install app or Add to Home screen.\n\n" +
+            "WINDOWS:\n" +
+            "Open the website in Microsoft Edge or Chrome, " +
+            "then select Install App from the browser menu."
+        );
+    });
+
+    window.addEventListener("appinstalled", function () {
+        installButton.hidden = true;
+        deferredPrompt = null;
+    });
+
+})();
+</script>
 
 </body>
 </html>
