@@ -16,7 +16,7 @@ def service_worker(request):
             "Cache-Control": "no-cache"
         }
     )
-    
+
 urlpatterns = [
 
     path(
@@ -32,6 +32,12 @@ urlpatterns = [
     path(
         'dashboard/',
         include('dashboard.urls')
+    ),
+
+    path(
+        "service-worker.js",
+        service_worker,
+        name="service_worker"
     ),
 
     path(
