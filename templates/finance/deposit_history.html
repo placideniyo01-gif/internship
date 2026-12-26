@@ -120,7 +120,25 @@ td {
 .section-title {
     margin-bottom: 20px;
 }
+.history-toggle {
+    display: block;
+    margin: 15px auto 0;
+    padding: 10px 22px;
+    background: #00d26a;
+    color: white;
+    border: none;
+    border-radius: 9px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
+.history-toggle:hover {
+    opacity: .9;
+}
+
+.history-hidden {
+    display: none;
+}
 @media(max-width:768px) {
     body {
         padding: 15px;
@@ -372,6 +390,48 @@ td {
     </div>
 
 </div>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
 
+    document.querySelectorAll(".table-wrapper").forEach(function(wrapper) {
+
+        const rows = wrapper.querySelectorAll("tbody tr");
+
+        if (rows.length <= 3) {
+            return;
+        }
+
+        rows.forEach(function(row, index) {
+            if (index >= 3) {
+                row.classList.add("history-hidden");
+            }
+        });
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "history-toggle";
+        button.textContent = "See More";
+
+        button.addEventListener("click", function() {
+
+            const isExpanded = button.textContent === "See Less";
+
+            rows.forEach(function(row, index) {
+                if (index >= 3) {
+                    row.classList.toggle("history-hidden", isExpanded);
+                }
+            });
+
+            button.textContent = isExpanded ? "See More" : "See Less";
+
+        });
+
+        wrapper.insertAdjacentElement("afterend", button);
+
+    });
+
+});
+</script>
 </body>
 </html>
