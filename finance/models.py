@@ -1,6 +1,6 @@
+
 from django.db import models
 from django.contrib.auth.models import User
-
 
 class Deposit(models.Model):
 
@@ -40,7 +40,96 @@ class Deposit(models.Model):
         auto_now_add=True
     )
 
+    # Promocode information
+    promo_code = models.CharField(
+        max_length=30,
+        blank=True,
+        default=""
+    )
 
+    promo_tier = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True
+    )
+
+    bonus_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=0
+    )
+
+    bonus_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0
+    )
+
+    bonus_secured = models.BooleanField(
+        default=False
+    )
+
+    bonus_revoked = models.BooleanField(
+        default=False
+    )
+
+class UserPromoCode(models.Model):
+
+    TIER_CHOICES = (
+        (1, "50-99 USDT"),
+        (2, "100-299 USDT"),
+        (3, "300-999 USDT"),
+        (4, "1000+ USDT"),
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="promo_codes"
+    )
+
+    tier = models.PositiveSmallIntegerField(
+        choices=TIER_CHOICES
+    )
+    code = models.CharField(
+        max_length=30,
+        unique=True,
+        null=True,
+        blank=True
+    )
+    STATUS_CHOICES = (
+        ("Generated", "Generated"),
+        ("Reserved", "Reserved"),
+        ("Used", "Used"),
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="Generated"
+    )
+
+    deposit = models.OneToOneField(
+        "Deposit",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="promo_redemption"
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "tier"],
+                name="unique_user_promo_tier"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} - {self.code}"
 
 from django.utils import timezone
 

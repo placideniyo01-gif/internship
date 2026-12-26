@@ -9,7 +9,11 @@ urlpatterns = [
         views.deposit,
         name="deposit"
     ),
-
+    path(
+        "generate-promo/",
+        views.generate_promocode,
+        name="generate_promocode"
+    ),
     path(
         "deposit-history/",
         views.deposit_history,

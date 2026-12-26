@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 import json
 
 from finance.models import InternshipTransfer
+from finance.promo_utils import (
+    secure_unsecured_promos,
+    revoke_unsecured_promos,
+)
 from support.models import SupportMessage
 
 from accounts.interest import (
@@ -311,7 +315,23 @@ def block_amount(request):
             request,
             "Insufficient Available Balance."
         )
+        return redirect("dashboard")
 
+    # All outstanding promo bonuses must be secured
+    # by blocking the full deposit + bonus amounts.
+    secured, required_amount = secure_unsecured_promos(
+        request.user,
+        amount
+    )
+
+    if not secured:
+        messages.error(
+            request,
+            (
+                f"To secure your outstanding promocode bonuses, "
+                f"you must block at least {required_amount:.2f} USDT."
+            )
+        )
         return redirect("dashboard")
 
     # Get and lock the interest wallet.
@@ -1008,19 +1028,41 @@ def internal_transfer(request):
 
             return redirect("internal_transfer")
 
-        profile = Profile.objects.get(
-            user=request.user
-        )
+        # Revoke unsecured promo bonuses before checking
+        # whether the transfer can proceed.
+        with transaction.atomic():
 
-        # Only Available Balance can be transferred.
-        if amount > profile.balance:
-
-            messages.error(
-                request,
-                "Insufficient Available Balance."
+            settle_interest(
+                request.user,
+                timezone.now()
             )
 
-            return redirect("internal_transfer")
+            profile = Profile.objects.select_for_update().get(
+                user=request.user
+            )
+
+            revoked, revoked_amount = revoke_unsecured_promos(
+                profile,
+                request.user
+            )
+
+            if not revoked:
+                messages.error(
+                    request,
+                    (
+                        "Your available balance is insufficient "
+                        "to revoke the full unsecured promo bonus. "
+                        "Transfer cannot proceed."
+                    )
+                )
+                return redirect("internal_transfer")
+
+            if amount > profile.balance:
+                messages.error(
+                    request,
+                    "Insufficient Available Balance after promo bonus adjustment."
+                )
+                return redirect("internal_transfer")
 
         request.session["pending_internal_transfer"] = {
 
@@ -1101,6 +1143,7 @@ def confirm_internal_transfer(request):
         ):
             raise ValueError
 
+        # Keep promo revocation and the transfer in one transaction.
         with transaction.atomic():
 
             # Settle both accounts in a consistent order.
@@ -1110,7 +1153,6 @@ def confirm_internal_transfer(request):
             )
 
             for account_user in users:
-
                 settle_interest(
                     account_user,
                     timezone.now()
@@ -1126,21 +1168,27 @@ def confirm_internal_transfer(request):
                 )
             }
 
-            sender_profile = profiles[
-                request.user.pk
-            ]
+            sender_profile = profiles[request.user.pk]
+            receiver_profile = profiles[receiver.pk]
 
-            receiver_profile = profiles[
-                receiver.pk
-            ]
+            # Revoke all unsecured promo bonuses before transfer.
+            revoked, revoked_amount = revoke_unsecured_promos(
+                sender_profile,
+                request.user
+            )
+
+            if not revoked:
+                messages.error(
+                    request,
+                    "Your available balance is insufficient to revoke the full unsecured promo bonus. Transfer cannot proceed."
+                )
+                return redirect("internal_transfer")
 
             # Available Balance only.
             if sender_profile.balance < amount:
-
                 raise ValueError(
                     "Insufficient Available Balance."
                 )
-
             # Deduct from sender.
             sender_profile.balance -= amount
 

@@ -1841,59 +1841,43 @@ if ("serviceWorker" in navigator) {
 
 
 <script>
+
+
 (function () {
     const installButton = document.getElementById("installAppBtn");
-
     if (!installButton) return;
 
     let deferredPrompt = null;
 
-    const isInstalled =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        window.navigator.standalone === true;
-
-    if (isInstalled) {
-        installButton.hidden = true;
-        return;
-    }
+    installButton.hidden = false;
 
     window.addEventListener("beforeinstallprompt", function (event) {
         event.preventDefault();
         deferredPrompt = event;
-        installButton.hidden = false;
     });
 
     installButton.addEventListener("click", async function () {
-
-        if (deferredPrompt) {
-            deferredPrompt.prompt();
-
-            const choice = await deferredPrompt.userChoice;
-
-            if (choice.outcome === "accepted") {
-                installButton.hidden = true;
-            }
-
-            deferredPrompt = null;
+        if (!deferredPrompt) {
+            alert("App installation is not available yet. Please refresh the page and try again.");
             return;
         }
 
-        alert(
-            "To install Internship USDT Saving:\n\n" +
-            "ANDROID:\n" +
-            "Open Chrome menu (⋮), then select Install app or Add to Home screen.\n\n" +
-            "WINDOWS:\n" +
-            "Open the website in Microsoft Edge or Chrome, " +
-            "then select Install App from the browser menu."
-        );
-    });
+        deferredPrompt.prompt();
 
-    window.addEventListener("appinstalled", function () {
-        installButton.hidden = true;
+        const result = await deferredPrompt.userChoice;
+
+        if (result.outcome === "accepted") {
+            installButton.textContent = "Installed";
+        }
+
         deferredPrompt = null;
     });
 
+    window.addEventListener("appinstalled", function () {
+        installButton.textContent = "Installed";
+    });
 })();
+
 </script>
 
 </body>

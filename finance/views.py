@@ -1,6 +1,7 @@
 
 import json
 import logging
+import secrets
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 
@@ -18,16 +19,106 @@ from django.views.decorators.http import require_http_methods, require_POST
 from accounts.interest import settle_interest
 from accounts.models import Profile, Referral
 
-from .models import Deposit, Withdrawal, InternshipTransfer
+from .models import (
+    Deposit,
+    Withdrawal,
+    InternshipTransfer,
+    UserPromoCode,
+)
 from .forms import WithdrawalForm
-
+from .promo_utils import revoke_unsecured_promos
 
 logger = logging.getLogger(__name__)
 
 PENDING_WITHDRAWAL_SESSION_KEY = "pending_withdrawal"
 WITHDRAWAL_CONFIRMATION_TIMEOUT = 600
 
+# =====================================================
+# GENERATE USER PROMOCODE
+# Each user can use each tier only once.
+# =====================================================
 
+@login_required
+@require_POST
+def generate_promocode(request):
+
+    try:
+        amount = Decimal(
+            request.POST.get("amount", "").strip()
+        )
+    except (InvalidOperation, TypeError, ValueError):
+        return JsonResponse({
+            "success": False,
+            "message": "Enter a valid deposit amount."
+        }, status=400)
+
+    if not amount.is_finite() or amount < Decimal("50"):
+        return JsonResponse({
+            "success": False,
+            "message": "Promocodes are available from 50 USDT."
+        }, status=400)
+
+    if amount != amount.quantize(Decimal("0.01")):
+        return JsonResponse({
+            "success": False,
+            "message": "Maximum 2 decimal places allowed."
+        }, status=400)
+
+    if amount < Decimal("100"):
+        tier, rate = 1, Decimal("5")
+    elif amount < Decimal("300"):
+        tier, rate = 2, Decimal("7")
+    elif amount < Decimal("1000"):
+        tier, rate = 3, Decimal("10")
+    else:
+        tier, rate = 4, Decimal("13")
+
+    with transaction.atomic():
+
+        existing = UserPromoCode.objects.select_for_update().filter(
+            user=request.user,
+            tier=tier
+        ).first()
+
+        if existing:
+
+            if existing.status != "Generated":
+                return JsonResponse({
+                    "success": False,
+                    "message": "You have already used this promocode tier."
+                }, status=400)
+
+            if not existing.code:
+                existing.code = "USDT" + secrets.token_hex(5).upper()
+                existing.save(update_fields=["code"])
+
+            code = existing.code
+
+        else:
+
+            code = "USDT" + secrets.token_hex(5).upper()
+
+            UserPromoCode.objects.create(
+                user=request.user,
+                tier=tier,
+                code=code,
+                status="Generated"
+            )
+
+    bonus = (
+        amount * rate / Decimal("100")
+    ).quantize(Decimal("0.01"))
+
+    return JsonResponse({
+        "success": True,
+        "code": code,
+        "tier": tier,
+        "amount": str(amount),
+        "bonus_rate": str(rate),
+        "bonus": str(bonus),
+        "total": str(amount + bonus),
+        "message": "Promocode generated successfully."
+    })
 # =====================================================
 # DEPOSIT
 # Minimum deposit: 25 USDT
@@ -43,17 +134,11 @@ def deposit(request):
                 request.POST.get("amount", "").strip()
             )
         except (InvalidOperation, TypeError, ValueError):
-            messages.error(
-                request,
-                "Please enter a valid deposit amount."
-            )
+            messages.error(request, "Please enter a valid deposit amount.")
             return redirect("deposit")
 
         if not amount.is_finite() or amount < Decimal("25"):
-            messages.error(
-                request,
-                "Minimum deposit is 25 USDT."
-            )
+            messages.error(request, "Minimum deposit is 25 USDT.")
             return redirect("deposit")
 
         if amount != amount.quantize(Decimal("0.01")):
@@ -66,29 +151,104 @@ def deposit(request):
         proof = request.FILES.get("proof")
 
         if not proof:
-            messages.error(
-                request,
-                "Please upload your deposit proof."
-            )
+            messages.error(request, "Please upload your deposit proof.")
             return redirect("deposit")
 
-        Deposit.objects.create(
-            user=request.user,
-            amount=amount,
-            proof=proof,
-            status="Pending"
-        )
+        promo_code = request.POST.get("promo_code", "").strip().upper()
+
+        bonus_rate = Decimal("0")
+        bonus_amount = Decimal("0")
+        promo_tier = None
+        promo_record = None
+
+        if promo_code:
+
+            if amount < Decimal("50"):
+                messages.error(
+                    request,
+                    "Promocodes are available from 50 USDT."
+                )
+                return redirect("deposit")
+
+            if amount < Decimal("100"):
+                expected_tier = 1
+                bonus_rate = Decimal("5")
+            elif amount < Decimal("300"):
+                expected_tier = 2
+                bonus_rate = Decimal("7")
+            elif amount < Decimal("1000"):
+                expected_tier = 3
+                bonus_rate = Decimal("10")
+            else:
+                expected_tier = 4
+                bonus_rate = Decimal("13")
+
+            with transaction.atomic():
+
+                promo_record = UserPromoCode.objects.select_for_update().filter(
+                    code=promo_code,
+                    user=request.user
+                ).first()
+
+                if not promo_record:
+                    messages.error(
+                        request,
+                        "Invalid promocode or this code does not belong to you."
+                    )
+                    return redirect("deposit")
+
+                if promo_record.status != "Generated":
+                    messages.error(
+                        request,
+                        "This promocode has already been used or reserved."
+                    )
+                    return redirect("deposit")
+
+                if promo_record.tier != expected_tier:
+                    messages.error(
+                        request,
+                        "This promocode does not match your deposit amount."
+                    )
+                    return redirect("deposit")
+
+                bonus_amount = (
+                    amount * bonus_rate / Decimal("100")
+                ).quantize(Decimal("0.01"))
+
+                deposit_record = Deposit.objects.create(
+                    user=request.user,
+                    amount=amount,
+                    proof=proof,
+                    status="Pending",
+                    promo_code=promo_code,
+                    promo_tier=expected_tier,
+                    bonus_rate=bonus_rate,
+                    bonus_amount=bonus_amount,
+                )
+
+                promo_record.status = "Reserved"
+                promo_record.deposit = deposit_record
+                promo_record.save(
+                    update_fields=["status", "deposit"]
+                )
+
+        else:
+
+            Deposit.objects.create(
+                user=request.user,
+                amount=amount,
+                proof=proof,
+                status="Pending"
+            )
 
         messages.success(
             request,
             "Deposit submitted successfully. Please wait for approval."
         )
 
-        return redirect("deposit_history")
+        return redirect("dashboard")
 
     return render(request, "finance/deposit.html")
-
-
 # =====================================================
 # DEPOSIT AND TRANSACTION HISTORY
 # =====================================================
@@ -267,154 +427,103 @@ def withdraw_confirm(request):
         created_at = float(pending["created_at"])
 
     except (KeyError, InvalidOperation, TypeError, ValueError):
-        request.session.pop(
-            PENDING_WITHDRAWAL_SESSION_KEY,
-            None
-        )
-
+        request.session.pop(PENDING_WITHDRAWAL_SESSION_KEY, None)
         messages.error(
             request,
             "Invalid withdrawal confirmation. Please try again."
         )
-
         return redirect("withdraw")
 
     if not amount.is_finite() or amount <= Decimal("0"):
-        request.session.pop(
-            PENDING_WITHDRAWAL_SESSION_KEY,
-            None
-        )
-
-        messages.error(
-            request,
-            "Invalid withdrawal amount."
-        )
-
+        request.session.pop(PENDING_WITHDRAWAL_SESSION_KEY, None)
+        messages.error(request, "Invalid withdrawal amount.")
         return redirect("withdraw")
 
     if timezone.now().timestamp() - created_at > WITHDRAWAL_CONFIRMATION_TIMEOUT:
-
-        request.session.pop(
-            PENDING_WITHDRAWAL_SESSION_KEY,
-            None
-        )
-
+        request.session.pop(PENDING_WITHDRAWAL_SESSION_KEY, None)
         messages.error(
             request,
             "Withdrawal confirmation expired. Please submit again."
         )
-
         return redirect("withdraw")
 
-    # Settle before displaying confirmation.
-    settle_interest(request.user, timezone.now())
+    # GET: Display confirmation only. Do not change any balance.
+    if request.method != "POST":
 
-    profile = Profile.objects.get(
-        user=request.user
-    )
+        profile = Profile.objects.get(user=request.user)
 
-    error = validate_withdrawal_request(
-        request.user,
-        amount,
-        settle=False
-    )
+        remaining_balance = profile.balance - amount
 
-    if error:
-
-        request.session.pop(
-            PENDING_WITHDRAWAL_SESSION_KEY,
-            None
-        )
-
-        messages.error(request, error)
-
-        return redirect("withdraw")
-
-    remaining_balance = profile.balance - amount
-
-    if request.method == "POST":
-
-        with transaction.atomic():
-
-            # Settle any expired block before checking the balance.
-            settle_interest(
-                request.user,
-                timezone.now()
-            )
-
-            locked_profile = Profile.objects.select_for_update().get(
-                user=request.user
-            )
-
-            # Recheck withdrawal rules at confirmation time.
-            error = validate_withdrawal_request(
-                request.user,
-                amount,
-                settle=False
-            )
-
-            if error:
-
-                request.session.pop(
-                    PENDING_WITHDRAWAL_SESSION_KEY,
-                    None
-                )
-
-                messages.error(request, error)
-
-                return redirect("withdraw")
-
-            # Final balance check using Available Balance only.
-            if amount > locked_profile.balance:
-
-                request.session.pop(
-                    PENDING_WITHDRAWAL_SESSION_KEY,
-                    None
-                )
-
-                messages.error(
-                    request,
-                    "Insufficient available balance."
-                )
-
-                return redirect("withdraw")
-
-            Withdrawal.objects.create(
-                user=request.user,
-                amount=amount,
-                wallet_address=wallet_address,
-                status="Pending"
-            )
-
-            request.session.pop(
-                PENDING_WITHDRAWAL_SESSION_KEY,
-                None
-            )
-
-        messages.success(
+        return render(
             request,
-            "Withdrawal request submitted successfully. Please wait for admin approval."
+            "finance/withdraw_confirm.html",
+            {
+                "amount": amount,
+                "wallet_address": wallet_address,
+                "balance": profile.balance,
+                "remaining_balance": remaining_balance,
+            }
         )
 
-        return redirect("dashboard")
+    # POST: User confirmed withdrawal.
+    with transaction.atomic():
 
-    # Refresh values for confirmation page.
-    profile.refresh_from_db()
+        settle_interest(request.user, timezone.now())
 
-    remaining_balance = profile.balance - amount
+        locked_profile = Profile.objects.select_for_update().get(
+            user=request.user
+        )
 
-    return render(
+        # Revoke all unsecured promo bonuses first.
+        revoked, revoked_amount = revoke_unsecured_promos(
+            locked_profile,
+            request.user
+        )
+
+        if not revoked:
+            request.session.pop(PENDING_WITHDRAWAL_SESSION_KEY, None)
+            messages.error(
+                request,
+                "Your available balance is insufficient to revoke the "
+                "full unsecured promo bonus. Withdrawal cannot proceed."
+            )
+            return redirect("withdraw")
+
+        # Recheck all withdrawal rules.
+        error = validate_withdrawal_request(
+            request.user,
+            amount,
+            settle=False
+        )
+
+        if error:
+            request.session.pop(PENDING_WITHDRAWAL_SESSION_KEY, None)
+            messages.error(request, error)
+            return redirect("withdraw")
+
+        if amount > locked_profile.balance:
+            request.session.pop(PENDING_WITHDRAWAL_SESSION_KEY, None)
+            messages.error(
+                request,
+                "Insufficient available balance."
+            )
+            return redirect("withdraw")
+
+        Withdrawal.objects.create(
+            user=request.user,
+            amount=amount,
+            wallet_address=wallet_address,
+            status="Pending"
+        )
+
+        request.session.pop(PENDING_WITHDRAWAL_SESSION_KEY, None)
+
+    messages.success(
         request,
-        "finance/withdraw_confirm.html",
-        {
-            "amount": amount,
-            "wallet_address": wallet_address,
-            "balance": profile.balance,
-            "remaining_balance": remaining_balance,
-        }
+        "Withdrawal request submitted successfully. Please wait for admin approval."
     )
 
-
+    return redirect("dashboard")
 # =====================================================
 # CANCEL WITHDRAWAL CONFIRMATION
 # =====================================================
