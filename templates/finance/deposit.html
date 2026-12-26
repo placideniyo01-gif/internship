@@ -1,5 +1,4 @@
-
-{% load static %}
+﻿{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -128,6 +127,83 @@ button.submit:hover,
     opacity: .9;
 }
 
+/* PROMOCODE SECTION */
+.promo-box {
+    background: #f8fafc;
+    border: 1px solid #dbe3ed;
+    padding: 16px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.promo-box h3 {
+    margin: 0 0 8px;
+    color: #111827;
+}
+
+.promo-description {
+    font-size: 13px;
+    color: #64748b;
+    line-height: 1.5;
+    margin-bottom: 15px;
+}
+
+.promo-button {
+    width: 100%;
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 12px;
+    border-radius: 9px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-bottom: 12px;
+}
+
+.promo-button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.promo-result {
+    display: none;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    padding: 13px;
+    border-radius: 10px;
+    margin-top: 10px;
+    color: #065f46;
+    line-height: 1.8;
+}
+
+.promo-code {
+    background: white;
+    border: 1px dashed #10b981;
+    padding: 10px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 18px;
+    text-align: center;
+    letter-spacing: 1px;
+    margin: 8px 0;
+    word-break: break-all;
+}
+
+.promo-error {
+    display: none;
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 10px;
+}
+
+.promo-success-text {
+    color: #047857;
+    font-weight: bold;
+}
+
 @media(max-width: 600px) {
     .container {
         margin: 15px auto;
@@ -153,7 +229,7 @@ button.submit:hover,
     {% endif %}
 
     <div class="warning">
-        ⚠ Use TRC20 network only.<br>
+        âš  Use TRC20 network only.<br>
         Minimum Deposit: <b>25 USDT</b>
     </div>
 
@@ -183,12 +259,76 @@ button.submit:hover,
 
         <input
             type="number"
+            id="depositAmount"
             name="amount"
             min="25"
             step="0.01"
             placeholder="Minimum 25 USDT"
             required
         >
+
+        <!-- PROMOCODE SECTION -->
+        <div class="promo-box">
+
+            <h3>🎁 Deposit Bonus</h3>
+
+            <div class="promo-description">
+                Generate a promocode to receive an additional deposit bonus.
+                Promocodes are available from 50 USDT.
+            </div>
+
+            <button
+                type="button"
+                class="promo-button"
+                id="generatePromoBtn"
+                onclick="generatePromo()">
+                Generate Promo Code
+            </button>
+
+            <input
+                type="hidden"
+                name="promo_code"
+                id="promoCodeInput"
+                value=""
+            >
+
+            <div id="promoResult" class="promo-result">
+
+                <div class="promo-success-text">
+                    Promocode generated successfully!
+                </div>
+
+                <div class="promo-code" id="promoCodeDisplay"></div>
+
+                <div>
+                    Bonus Rate:
+                    <b id="promoRate"></b>
+                </div>
+
+                <div>
+                    Deposit Amount:
+                    <b id="promoAmount"></b> USDT
+                </div>
+
+                <div>
+                    Bonus Amount:
+                    <b id="promoBonus"></b> USDT
+                </div>
+
+                <div>
+                    Total After Bonus:
+                    <b id="promoTotal"></b> USDT
+                </div>
+
+                <div style="font-size:12px; margin-top:8px;">
+                    This promocode will be submitted with your deposit.
+                </div>
+
+            </div>
+
+            <div id="promoError" class="promo-error"></div>
+
+        </div>
 
         <label>Payment Proof Screenshot</label>
 
@@ -224,9 +364,104 @@ function copyWallet() {
         });
 }
 
-// Hide Django messages after 5 seconds.
+
+// GENERATE PROMOCODE
+async function generatePromo() {
+
+    const amountInput = document.getElementById("depositAmount");
+    const button = document.getElementById("generatePromoBtn");
+    const result = document.getElementById("promoResult");
+    const error = document.getElementById("promoError");
+    const promoInput = document.getElementById("promoCodeInput");
+
+    const amount = amountInput.value.trim();
+
+    result.style.display = "none";
+    error.style.display = "none";
+    promoInput.value = "";
+
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) < 50) {
+        error.textContent = "Promocodes are available from 50 USDT. Please enter a valid amount.";
+        error.style.display = "block";
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Generating...";
+
+    const csrfToken = document.querySelector(
+        '[name="csrfmiddlewaretoken"]'
+    ).value;
+
+    try {
+
+        const response = await fetch(
+            "{% url 'generate_promocode' %}",
+            {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRFToken": csrfToken
+                },
+                body: new URLSearchParams({
+                    amount: amount
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.message || "Unable to generate promocode."
+            );
+        }
+
+        promoInput.value = data.code;
+
+        document.getElementById("promoCodeDisplay").textContent = data.code;
+        document.getElementById("promoRate").textContent = data.bonus_rate + "%";
+        document.getElementById("promoAmount").textContent = data.amount;
+        document.getElementById("promoBonus").textContent = data.bonus;
+        document.getElementById("promoTotal").textContent = data.total;
+
+        result.style.display = "block";
+
+    } catch (err) {
+
+        error.textContent = err.message || "Something went wrong. Please try again.";
+        error.style.display = "block";
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Generate Promo Code";
+
+    }
+}
+
+
+// Clear generated promocode if amount changes.
 document.addEventListener("DOMContentLoaded", function() {
+
+    const amountInput = document.getElementById("depositAmount");
+
+    amountInput.addEventListener("input", function() {
+
+        const promoInput = document.getElementById("promoCodeInput");
+        const result = document.getElementById("promoResult");
+
+        if (promoInput.value) {
+            promoInput.value = "";
+            result.style.display = "none";
+        }
+
+    });
+
+    // Hide Django messages after 5 seconds.
     document.querySelectorAll(".message").forEach(function(message) {
+
         setTimeout(function() {
             message.style.transition = "opacity .5s ease";
             message.style.opacity = "0";
@@ -235,7 +470,9 @@ document.addEventListener("DOMContentLoaded", function() {
                 message.remove();
             }, 500);
         }, 5000);
+
     });
+
 });
 </script>
 
