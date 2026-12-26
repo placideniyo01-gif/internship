@@ -169,12 +169,12 @@ STORAGES = {
         "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
-# Compatibility with cloudinary_storage package
-STATICFILES_STORAGE = "whitenoise.storage.CompressedStaticFilesStorage"
+STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
 API_TRANSFER_SECRET = os.environ.get(
     "API_TRANSFER_SECRET"
 )
-USDT_API_SECRET = "9xH72QaLpV81YtZ4FkN3RmA5WsC6BdP8"
+
+USDT_API_SECRET = os.environ.get("USDT_API_SECRET")
