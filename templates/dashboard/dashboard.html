@@ -1840,23 +1840,48 @@ if ("serviceWorker" in navigator) {
 </script>
 
 
+
 <script>
-
-
 (function () {
+    console.log("===== PWA INSTALL DIAGNOSTIC =====");
+
     const installButton = document.getElementById("installAppBtn");
-    if (!installButton) return;
+    if (!installButton) {
+        console.error("Install button not found");
+        return;
+    }
 
     let deferredPrompt = null;
 
     installButton.hidden = false;
 
+    console.log("Page:", location.href);
+    console.log("User agent:", navigator.userAgent);
+    console.log("Manifest:", document.querySelector('link[rel="manifest"]')?.href);
+    console.log("Service Worker supported:", "serviceWorker" in navigator);
+
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistration("/").then(registration => {
+            console.log("Service Worker registration:", registration);
+            console.log("Service Worker active:", !!registration?.active);
+        });
+    }
+
     window.addEventListener("beforeinstallprompt", function (event) {
+        console.log("🔥 BEFOREINSTALLPROMPT RECEIVED");
         event.preventDefault();
         deferredPrompt = event;
     });
 
+    window.addEventListener("appinstalled", function () {
+        console.log("✅ APP INSTALLED");
+        installButton.textContent = "Installed";
+    });
+
     installButton.addEventListener("click", async function () {
+        console.log("Install button clicked");
+        console.log("Deferred prompt available:", !!deferredPrompt);
+
         if (!deferredPrompt) {
             alert("App installation is not available yet. Please refresh the page and try again.");
             return;
@@ -1865,6 +1890,7 @@ if ("serviceWorker" in navigator) {
         deferredPrompt.prompt();
 
         const result = await deferredPrompt.userChoice;
+        console.log("Installation result:", result);
 
         if (result.outcome === "accepted") {
             installButton.textContent = "Installed";
@@ -1872,12 +1898,7 @@ if ("serviceWorker" in navigator) {
 
         deferredPrompt = null;
     });
-
-    window.addEventListener("appinstalled", function () {
-        installButton.textContent = "Installed";
-    });
 })();
-
 </script>
 
 </body>
