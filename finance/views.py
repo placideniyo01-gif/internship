@@ -41,84 +41,133 @@ WITHDRAWAL_CONFIRMATION_TIMEOUT = 600
 @login_required
 @require_POST
 def generate_promocode(request):
+    action = request.POST.get("action", "").strip().lower()
 
-    try:
-        amount = Decimal(
-            request.POST.get("amount", "").strip()
+    tiers = [
+        {
+            "tier": 1,
+            "label": "50 – 99.99 USDT",
+            "rate": "5",
+            "minimum": "50",
+            "maximum": "99.99",
+        },
+        {
+            "tier": 2,
+            "label": "100 – 299.99 USDT",
+            "rate": "7",
+            "minimum": "100",
+            "maximum": "299.99",
+        },
+        {
+            "tier": 3,
+            "label": "300 – 999.99 USDT",
+            "rate": "10",
+            "minimum": "300",
+            "maximum": "999.99",
+        },
+        {
+            "tier": 4,
+            "label": "1000+ USDT",
+            "rate": "13",
+            "minimum": "1000",
+            "maximum": None,
+        },
+    ]
+
+    if action == "available":
+        existing_tiers = set(
+            UserPromoCode.objects.filter(
+                user=request.user
+            ).values_list("tier", flat=True)
         )
-    except (InvalidOperation, TypeError, ValueError):
-        return JsonResponse({
-            "success": False,
-            "message": "Enter a valid deposit amount."
-        }, status=400)
 
-    if not amount.is_finite() or amount < Decimal("50"):
-        return JsonResponse({
-            "success": False,
-            "message": "Promocodes are available from 50 USDT."
-        }, status=400)
+        available = [
+            tier for tier in tiers
+            if tier["tier"] not in existing_tiers
+        ]
 
-    if amount != amount.quantize(Decimal("0.01")):
-        return JsonResponse({
-            "success": False,
-            "message": "Maximum 2 decimal places allowed."
-        }, status=400)
-
-    if amount < Decimal("100"):
-        tier, rate = 1, Decimal("5")
-    elif amount < Decimal("300"):
-        tier, rate = 2, Decimal("7")
-    elif amount < Decimal("1000"):
-        tier, rate = 3, Decimal("10")
-    else:
-        tier, rate = 4, Decimal("13")
-
-    with transaction.atomic():
-
-        existing = UserPromoCode.objects.select_for_update().filter(
-            user=request.user,
-            tier=tier
-        ).first()
-
-        if existing:
-
-            if existing.status != "Generated":
-                return JsonResponse({
-                    "success": False,
-                    "message": "You have already used this promocode tier."
-                }, status=400)
-
-            if not existing.code:
-                existing.code = "USDT" + secrets.token_hex(5).upper()
-                existing.save(update_fields=["code"])
-
-            code = existing.code
-
-        else:
-
-            code = "USDT" + secrets.token_hex(5).upper()
-
-            UserPromoCode.objects.create(
+        reusable = list(
+            UserPromoCode.objects.filter(
                 user=request.user,
-                tier=tier,
-                code=code,
-                status="Generated"
-            )
+                status="Generated",
+                code__isnull=False,
+            ).values("tier", "code")
+        )
 
-    bonus = (
-        amount * rate / Decimal("100")
-    ).quantize(Decimal("0.01"))
+        return JsonResponse({
+            "success": True,
+            "available": available,
+            "reusable": reusable,
+            "message": (
+                "No more promocodes available."
+                if not available and not reusable
+                else ""
+            ),
+        })
+
+    if action == "generate":
+        try:
+            tier_number = int(request.POST.get("tier", ""))
+        except (TypeError, ValueError):
+            return JsonResponse({
+                "success": False,
+                "message": "Please select a valid promocode range.",
+            }, status=400)
+
+        selected_tier = next(
+            (item for item in tiers if item["tier"] == tier_number),
+            None,
+        )
+
+        if not selected_tier:
+            return JsonResponse({
+                "success": False,
+                "message": "Invalid promocode range.",
+            }, status=400)
+
+        with transaction.atomic():
+            existing = UserPromoCode.objects.select_for_update().filter(
+                user=request.user,
+                tier=tier_number,
+            ).first()
+
+            if existing:
+                if existing.status != "Generated":
+                    return JsonResponse({
+                        "success": False,
+                        "message": "This promocode range is no longer available.",
+                    }, status=400)
+
+                if not existing.code:
+                    existing.code = "USDT" + secrets.token_hex(5).upper()
+                    existing.save(update_fields=["code"])
+
+                code = existing.code
+            else:
+                code = "USDT" + secrets.token_hex(5).upper()
+
+                UserPromoCode.objects.create(
+                    user=request.user,
+                    tier=tier_number,
+                    code=code,
+                    status="Generated",
+                )
+
+        return JsonResponse({
+            "success": True,
+            "code": code,
+            "tier": tier_number,
+            "label": selected_tier["label"],
+            "bonus_rate": selected_tier["rate"],
+            "minimum": selected_tier["minimum"],
+            "maximum": selected_tier["maximum"],
+            "message": "Promocode generated successfully.",
+        })
 
     return JsonResponse({
-        "success": True,
-        "code": code,
-        "tier": tier,
-        "amount": str(amount),
-        "bonus_rate": str(rate),
-        "bonus": str(bonus),
-        "total": str(amount + bonus),
-        "message": "Promocode generated successfully."
-    })
+        "success": False,
+        "message": "Invalid promocode request.",
+    }, status=400)
 # =====================================================
 # DEPOSIT
 # Minimum deposit: 25 USDT

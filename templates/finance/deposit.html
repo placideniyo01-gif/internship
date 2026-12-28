@@ -204,6 +204,57 @@ button.submit:hover,
     font-weight: bold;
 }
 
+
+.promo-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 10px 0;
+}
+
+.promo-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    background: white;
+    border: 1px solid #dbe3ed;
+    border-radius: 8px;
+    color: #111827;
+    font-size: 13px;
+}
+
+.promo-option button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.promo-option button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
+.remove-promo-btn {
+    background: none;
+    border: none;
+    color: #64748b;
+    padding: 2px 0;
+    margin: 0;
+    font-size: 11px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.remove-promo-btn:hover {
+    color: #dc2626;
+}
+
 @media(max-width: 600px) {
     .container {
         margin: 15px auto;
@@ -229,7 +280,7 @@ button.submit:hover,
     {% endif %}
 
     <div class="warning">
-        âš  Use TRC20 network only.<br>
+        ⚠️ Use TRC20 network only.<br>
         Minimum Deposit: <b>25 USDT</b>
     </div>
 
@@ -267,14 +318,13 @@ button.submit:hover,
             required
         >
 
+
         <!-- PROMOCODE SECTION -->
         <div class="promo-box">
-
             <h3>🎁 Deposit Bonus</h3>
 
             <div class="promo-description">
-                Generate a promocode to receive an additional deposit bonus.
-                Promocodes are available from 50 USDT.
+                Select a deposit range to generate your bonus promocode.
             </div>
 
             <button
@@ -285,6 +335,10 @@ button.submit:hover,
                 Generate Promo Code
             </button>
 
+            <div id="promoPicker" style="display:none;">
+                <div class="promo-options" id="promoOptions"></div>
+            </div>
+
             <input
                 type="hidden"
                 name="promo_code"
@@ -293,43 +347,45 @@ button.submit:hover,
             >
 
             <div id="promoResult" class="promo-result">
-
                 <div class="promo-success-text">
-                    Promocode generated successfully!
+                    Promocode selected successfully!
                 </div>
 
                 <div class="promo-code" id="promoCodeDisplay"></div>
 
-                <div>
-                    Bonus Rate:
-                    <b id="promoRate"></b>
+                <div style="text-align:center; margin-top:3px;">
+                    <button
+                        type="button"
+                        id="removePromoBtn"
+                        class="remove-promo-btn"
+                        onclick="removePromo()">
+                        Remove Promocode
+                    </button>
+                </div>
+
+                <div style="margin-top:10px;">
+                    Bonus Rate: <b id="promoRate"></b>
                 </div>
 
                 <div>
-                    Deposit Amount:
-                    <b id="promoAmount"></b> USDT
+                    Deposit Amount: <b id="promoAmount">0.00</b> USDT
                 </div>
 
                 <div>
-                    Bonus Amount:
-                    <b id="promoBonus"></b> USDT
+                    Bonus Amount: <b id="promoBonus">0.00</b> USDT
                 </div>
 
                 <div>
-                    Total After Bonus:
-                    <b id="promoTotal"></b> USDT
+                    Total After Bonus: <b id="promoTotal">0.00</b> USDT
                 </div>
 
                 <div style="font-size:12px; margin-top:8px;">
                     This promocode will be submitted with your deposit.
                 </div>
-
             </div>
 
             <div id="promoError" class="promo-error"></div>
-
         </div>
-
         <label>Payment Proof Screenshot</label>
 
         <input
@@ -365,101 +421,249 @@ function copyWallet() {
 }
 
 
-// GENERATE PROMOCODE
-async function generatePromo() {
 
-    const amountInput = document.getElementById("depositAmount");
-    const button = document.getElementById("generatePromoBtn");
-    const result = document.getElementById("promoResult");
-    const error = document.getElementById("promoError");
-    const promoInput = document.getElementById("promoCodeInput");
+// PROMOCODE RANGE SELECTION
+let selectedPromo = null;
+let availablePromoTiers = [];
 
-    const amount = amountInput.value.trim();
+const promoUrl = "{% url 'generate_promocode' %}";
 
-    result.style.display = "none";
-    error.style.display = "none";
-    promoInput.value = "";
+function promoCsrfToken() {
+    return document.querySelector('[name="csrfmiddlewaretoken"]').value;
+}
 
-    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) < 50) {
-        error.textContent = "Promocodes are available from 50 USDT. Please enter a valid amount.";
-        error.style.display = "block";
-        return;
+async function promoRequest(data) {
+    const response = await fetch(promoUrl, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-CSRFToken": promoCsrfToken()
+        },
+        body: new URLSearchParams(data)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Promocode request failed.");
     }
 
-    button.disabled = true;
-    button.textContent = "Generating...";
+    return result;
+}
 
-    const csrfToken = document.querySelector(
-        '[name="csrfmiddlewaretoken"]'
-    ).value;
+function showPromoError(message) {
+    const error = document.getElementById("promoError");
+    error.textContent = message;
+    error.style.display = "block";
+}
+
+function clearPromoError() {
+    const error = document.getElementById("promoError");
+    error.textContent = "";
+    error.style.display = "none";
+}
+
+function promoRateForTier(tier) {
+    return {1: 5, 2: 7, 3: 10, 4: 13}[tier];
+}
+
+function promoTierForAmount(amount) {
+    if (amount >= 50 && amount < 100) return 1;
+    if (amount >= 100 && amount < 300) return 2;
+    if (amount >= 300 && amount < 1000) return 3;
+    if (amount >= 1000) return 4;
+    return null;
+}
+
+function promoTierLabel(tier) {
+    return {
+        1: "50 – 99.99 USDT",
+        2: "100 – 299.99 USDT",
+        3: "300 – 999.99 USDT",
+        4: "1000+ USDT"
+    }[tier];
+}
+
+async function generatePromo() {
+    const button = document.getElementById("generatePromoBtn");
+    const picker = document.getElementById("promoPicker");
+    const options = document.getElementById("promoOptions");
+
+    clearPromoError();
+    button.disabled = true;
+    button.textContent = "Loading ranges...";
 
     try {
+        const data = await promoRequest({action: "available"});
 
-        const response = await fetch(
-            "{% url 'generate_promocode' %}",
-            {
-                method: "POST",
-                credentials: "same-origin",
-                headers: {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                    "X-CSRFToken": csrfToken
-                },
-                body: new URLSearchParams({
-                    amount: amount
-                })
-            }
-        );
+        availablePromoTiers = data.available || [];
+        options.innerHTML = "";
 
-        const data = await response.json();
+        availablePromoTiers.forEach(function(item) {
+            const row = document.createElement("div");
+            row.className = "promo-option";
 
-        if (!response.ok || !data.success) {
-            throw new Error(
-                data.message || "Unable to generate promocode."
-            );
+            const label = document.createElement("span");
+            label.textContent = item.label;
+
+            const choose = document.createElement("button");
+            choose.type = "button";
+            choose.textContent = "Select";
+            choose.addEventListener("click", function() {
+                choosePromoTier(item.tier, choose);
+            });
+
+            row.appendChild(label);
+            row.appendChild(choose);
+            options.appendChild(row);
+        });
+
+        (data.reusable || []).forEach(function(item) {
+            const row = document.createElement("div");
+            row.className = "promo-option";
+
+            const label = document.createElement("span");
+            label.textContent = "Existing code — " + promoTierLabel(item.tier);
+
+            const choose = document.createElement("button");
+            choose.type = "button";
+            choose.textContent = "Use Code";
+            choose.addEventListener("click", function() {
+                selectPromo({
+                    code: item.code,
+                    tier: item.tier,
+                    bonus_rate: promoRateForTier(item.tier)
+                });
+            });
+
+            row.appendChild(label);
+            row.appendChild(choose);
+            options.appendChild(row);
+        });
+
+        if (!availablePromoTiers.length && !(data.reusable || []).length) {
+            showPromoError("No more promocodes available. You have already generated all promocode ranges.");
+            picker.style.display = "none";
+        } else {
+            picker.style.display = "block";
         }
 
-        promoInput.value = data.code;
-
-        document.getElementById("promoCodeDisplay").textContent = data.code;
-        document.getElementById("promoRate").textContent = data.bonus_rate + "%";
-        document.getElementById("promoAmount").textContent = data.amount;
-        document.getElementById("promoBonus").textContent = data.bonus;
-        document.getElementById("promoTotal").textContent = data.total;
-
-        result.style.display = "block";
-
     } catch (err) {
-
-        error.textContent = err.message || "Something went wrong. Please try again.";
-        error.style.display = "block";
-
+        showPromoError(err.message || "Unable to load promocode ranges.");
     } finally {
-
         button.disabled = false;
         button.textContent = "Generate Promo Code";
-
     }
 }
 
+async function choosePromoTier(tier, button) {
+    clearPromoError();
+    button.disabled = true;
+    button.textContent = "Generating...";
 
-// Clear generated promocode if amount changes.
-document.addEventListener("DOMContentLoaded", function() {
+    try {
+        const data = await promoRequest({
+            action: "generate",
+            tier: tier
+        });
+
+        selectPromo(data);
+
+    } catch (err) {
+        showPromoError(err.message || "Unable to generate promocode.");
+        button.disabled = false;
+        button.textContent = "Select";
+    }
+}
+
+function selectPromo(data) {
+    selectedPromo = {
+        code: data.code,
+        tier: Number(data.tier),
+        rate: Number(data.bonus_rate)
+    };
+
+    document.getElementById("promoCodeInput").value = data.code;
+    document.getElementById("promoCodeDisplay").textContent = data.code;
+    document.getElementById("promoRate").textContent = data.bonus_rate + "%";
+
+    document.getElementById("generatePromoBtn").style.display = "none";
+    document.getElementById("promoPicker").style.display = "none";
+    document.getElementById("promoResult").style.display = "block";
+
+    clearPromoError();
+    updatePromoPreview();
+}
+
+function removePromo() {
+    selectedPromo = null;
+
+    document.getElementById("promoCodeInput").value = "";
+    document.getElementById("promoResult").style.display = "none";
+    document.getElementById("generatePromoBtn").style.display = "block";
+    document.getElementById("promoPicker").style.display = "none";
+
+    clearPromoError();
+}
+
+function updatePromoPreview() {
+    if (!selectedPromo) return true;
 
     const amountInput = document.getElementById("depositAmount");
+    const amount = Number(amountInput.value);
+
+    if (!amountInput.value.trim() || !Number.isFinite(amount)) {
+        showPromoError("Enter a valid deposit amount for this promocode.");
+        return false;
+    }
+
+    const currentTier = promoTierForAmount(amount);
+
+    if (currentTier !== selectedPromo.tier) {
+        showPromoError(
+            "This promocode is only valid for " +
+            promoTierLabel(selectedPromo.tier) + ". Please enter an amount in that range."
+        );
+
+        document.getElementById("promoAmount").textContent = "0.00";
+        document.getElementById("promoBonus").textContent = "0.00";
+        document.getElementById("promoTotal").textContent = "0.00";
+        return false;
+    }
+
+    const bonus = amount * selectedPromo.rate / 100;
+    const total = amount + bonus;
+
+    document.getElementById("promoAmount").textContent = amount.toFixed(2);
+    document.getElementById("promoBonus").textContent = bonus.toFixed(2);
+    document.getElementById("promoTotal").textContent = total.toFixed(2);
+
+    clearPromoError();
+    return true;
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    const amountInput = document.getElementById("depositAmount");
+    const depositForm = document.querySelector("form");
 
     amountInput.addEventListener("input", function() {
-
-        const promoInput = document.getElementById("promoCodeInput");
-        const result = document.getElementById("promoResult");
-
-        if (promoInput.value) {
-            promoInput.value = "";
-            result.style.display = "none";
+        if (selectedPromo) {
+            updatePromoPreview();
         }
-
     });
 
-    // Hide Django messages after 5 seconds.
+    depositForm.addEventListener("submit", function(event) {
+        if (selectedPromo && !updatePromoPreview()) {
+            event.preventDefault();
+            document.getElementById("promoError").scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            });
+        }
+    });
+
+// Hide Django messages after 5 seconds.
     document.querySelectorAll(".message").forEach(function(message) {
 
         setTimeout(function() {
