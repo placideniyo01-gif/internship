@@ -112,6 +112,26 @@ button:hover{
     opacity:.9;
 }
 
+
+.date-separator {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 18px 0;
+    text-align: center;
+}
+
+.date-separator span {
+    display: inline-block;
+    padding: 6px 13px;
+    border-radius: 20px;
+    background: rgba(120, 145, 175, 0.16);
+    color: #9eafc5;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
 </style>
 
 </head>
@@ -125,6 +145,12 @@ button:hover{
 <div class="chat-box" id="chatBox">
 
 {% for msg in messages %}
+
+{% ifchanged msg.created_at|date:"Y-m-d" %}
+<div class="date-separator">
+    <span>{{ msg.created_at|date:"F d, Y" }}</span>
+</div>
+{% endifchanged %}
 
 <div class="msg {% if msg.sender == request.user %}mine{% else %}theirs{% endif %}">
 
@@ -281,7 +307,22 @@ async function loadMessages() {
         if (htmlChanged) {
             const fragment = document.createDocumentFragment();
 
+            let currentDate = null;
+
             data.forEach(msg => {
+                if (msg.date_key !== currentDate) {
+                    const separator = document.createElement("div");
+                    separator.className = "date-separator";
+
+                    const label = document.createElement("span");
+                    label.textContent = msg.date_label;
+
+                    separator.appendChild(label);
+                    fragment.appendChild(separator);
+
+                    currentDate = msg.date_key;
+                }
+
                 fragment.appendChild(appendMessage(msg));
             });
 

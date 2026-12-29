@@ -1,6 +1,6 @@
-
+﻿
 from decimal import Decimal, InvalidOperation
-from datetime import timedelta
+from datetime import datetime, timedelta
 from accounts.referral_utils import activate_referral_from_first_funding
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
@@ -196,9 +196,35 @@ def dashboard(request):
         "user"
     ).order_by("-created_at")
 
+    # Estimated community size
+    community_start = datetime.fromisoformat(
+        settings.COMMUNITY_GROWTH_START
+    )
+
+    elapsed_seconds = max(
+        0,
+        (timezone.now() - community_start).total_seconds()
+    )
+
+    community_growth = int(
+        elapsed_seconds
+        * settings.COMMUNITY_DAILY_GROWTH
+        / 86400
+    )
+
+    registered_users = User.objects.filter(
+        is_active=True
+    ).count()
+
+    community_size = (
+        settings.COMMUNITY_BASE_COUNT
+        + registered_users
+        + community_growth
+    )
     context = {
 
         "username": request.user.username,
+        "community_size": community_size,
 
         # Available balance
         "balance": round(profile.balance, 8),

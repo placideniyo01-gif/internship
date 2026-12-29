@@ -7,6 +7,7 @@ from django.contrib.auth.models import User
 from django.views.decorators.http import require_GET, require_POST
 from django.db.models import Q
 from django.db import transaction
+from django.utils import timezone
 
 from .models import SupportMessage
 
@@ -114,13 +115,17 @@ def get_messages(request):
     data = []
 
     for msg in messages:
+        local_created_at = timezone.localtime(msg.created_at)
+
         data.append({
             "id": msg.id,
             "sender": msg.sender.username,
             "message": msg.message or "",
             "image": msg.image.url if msg.image else "",
             "voice": msg.voice.url if msg.voice else "",
-            "time": msg.created_at.strftime("%H:%M")
+            "time": local_created_at.strftime("%H:%M"),
+            "date_key": local_created_at.strftime("%Y-%m-%d"),
+            "date_label": local_created_at.strftime("%B %d, %Y")
         })
 
     return JsonResponse(data, safe=False)
@@ -186,6 +191,8 @@ def admin_get_messages(request):
     data = []
 
     for msg in messages:
+        local_created_at = timezone.localtime(msg.created_at)
+
         data.append({
             "id": msg.id,
             "sender": msg.sender.username,
@@ -193,7 +200,9 @@ def admin_get_messages(request):
             "message": msg.message or "",
             "image": msg.image.url if msg.image else "",
             "voice": msg.voice.url if msg.voice else "",
-            "time": msg.created_at.strftime("%H:%M")
+            "time": local_created_at.strftime("%H:%M"),
+            "date_key": local_created_at.strftime("%Y-%m-%d"),
+            "date_label": local_created_at.strftime("%B %d, %Y")
         })
 
     return JsonResponse(data, safe=False)
