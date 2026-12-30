@@ -2008,7 +2008,11 @@ if ("serviceWorker" in navigator) {
 
     if (!installButton) return;
 
-    let deferredPrompt = null;
+    const APK_DOWNLOAD_URL = "/static/downloads/internship-usdt-saving.apk";
+    const userAgent = navigator.userAgent;
+
+    const isNativeApp = /InternshipNativeApp/i.test(userAgent);
+    const isAndroidBrowser = /Android/i.test(userAgent);
 
     const isInstalledMode = () => {
         return window.matchMedia("(display-mode: standalone)").matches ||
@@ -2024,13 +2028,23 @@ if ("serviceWorker" in navigator) {
         installButton.hidden = false;
     }
 
-    // Installed app mode: never show the install button.
-    if (isInstalledMode()) {
+    if (isNativeApp || isInstalledMode()) {
         hideInstallButton();
         return;
     }
 
-    // Uninstalled browser: show the button.
+    if (isAndroidBrowser) {
+        showInstallButton();
+
+        installButton.addEventListener("click", function () {
+            window.location.href = APK_DOWNLOAD_URL;
+        });
+
+        return;
+    }
+
+    let deferredPrompt = null;
+
     showInstallButton();
 
     window.addEventListener("beforeinstallprompt", function (event) {
@@ -2041,17 +2055,12 @@ if ("serviceWorker" in navigator) {
     });
 
     window.addEventListener("appinstalled", function () {
-        console.log("PWA successfully installed.");
         deferredPrompt = null;
         hideInstallButton();
+        console.log("PWA successfully installed.");
     });
 
     installButton.addEventListener("click", async function () {
-        if (isInstalledMode()) {
-            hideInstallButton();
-            return;
-        }
-
         if (!deferredPrompt) {
             alert("App installation is not available yet. Please refresh the page and try again.");
             return;
@@ -2068,7 +2077,6 @@ if ("serviceWorker" in navigator) {
         deferredPrompt = null;
     });
 
-    // Keep the button hidden if the app changes into standalone mode.
     window.matchMedia("(display-mode: standalone)")
         .addEventListener?.("change", function (event) {
             if (event.matches) hideInstallButton();
