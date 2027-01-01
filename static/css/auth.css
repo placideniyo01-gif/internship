@@ -6,10 +6,10 @@
 }
 
 body{
+    width:100%;
     min-height:100vh;
-    display:flex;
-    justify-content:center;
-    align-items:center;
+    display:grid;
+    place-items:center;
 
     background-image:url("/static/images/bg.jpg");
     background-size:cover;
@@ -19,6 +19,7 @@ body{
 }
 
 .auth-card{
+    margin:auto;
 
     width:430px;
 
@@ -168,6 +169,7 @@ h1{
 @media(max-width:500px){
 
     .auth-card{
+    margin:auto;
         width:95%;
         padding:30px;
     }

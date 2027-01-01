@@ -13,6 +13,10 @@
     <link rel="stylesheet" href="{% static 'css/auth.css' %}">
 
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <script>
+        document.documentElement.classList.add("app-loading-active");
+    </script>
+    <link rel="stylesheet" href="/static/css/app-loading.css">
 </head>
 <body>
 
@@ -84,6 +88,11 @@ if ("serviceWorker" in navigator) {
     });
 }
 </script>
+
+<div id="appLoadingOverlay" aria-label="Loading" role="status">
+    <div class="app-loading-spinner"></div>
+</div>
+<script src="/static/js/app-loading.js"></script>
 
 </body>
 </html>
